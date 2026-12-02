@@ -1,9 +1,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+
 ## [2.3.0]
 ### Added
 - Support Google Pay functionality.
+
+## [2.2.1]
+### Fixed
+-  Changing payment method after a failed or cancelled payment opened the payment window of the previously selected method.
 
 ## [2.2.0]
 ### Added
