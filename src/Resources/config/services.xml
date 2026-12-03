@@ -29,7 +29,29 @@
             <argument key="$requestStack" type="service" id="request_stack"/>
             <argument key="$salesChannelContextFactory" type="service" id="Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory"/>
             <argument key="$recalculationService" type="service" id="Shopware\Core\Checkout\Cart\Order\RecalculationService"/>
+            <argument key="$terminalDataService" type="service" id="Wexo\AltaPay\Service\TerminalDataService"/>
+            <argument key="$clientFactory" type="service" id="Wexo\AltaPay\Service\AltaPayClientFactory"/>
             <tag name="shopware.payment.method" />
+        </service>
+
+        <service id="Wexo\AltaPay\Service\AltaPayClientFactory">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+        </service>
+
+        <service id="Wexo\AltaPay\Service\TerminalDataService">
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Wexo\AltaPay\Service\AltaPayClientFactory"/>
+        </service>
+
+        <service id="Wexo\AltaPay\Service\GooglePayService">
+            <argument type="service" id="Wexo\AltaPay\Service\PaymentService"/>
+            <argument type="service" id="Wexo\AltaPay\Service\TerminalDataService"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="order.repository"/>
+            <argument type="service" id="router.default"/>
+            <argument type="service" id="request_stack"/>
         </service>
         <service id="Wexo\AltaPay\Controller\CallbackController" public="true">
             <argument type="service" id="Wexo\AltaPay\Service\PaymentService" />
@@ -41,6 +63,7 @@
             <argument type="service" id="media.repository"/>
             <argument type="service" id="twig"/>
             <argument type="service" id="request_stack"/>
+            <argument type="service" id="Wexo\AltaPay\Service\GooglePayService"/>
         </service>
         <service id="Wexo\AltaPay\Controller\ApiController" public="true">
             <argument type="service" id="Wexo\AltaPay\Service\PaymentService" />
@@ -55,7 +78,7 @@
             <argument type="service" id="payment_method.repository" />
             <argument type="service" id="Shopware\Core\Framework\Plugin\Util\PluginIdProvider" />
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService" />
-            <argument type="service" id="Wexo\AltaPay\Service\PaymentService" />
+            <argument type="service" id="Wexo\AltaPay\Service\TerminalDataService" />
             <argument type="service" id="logger" />
             <tag name="kernel.event_subscriber" />
         </service>
@@ -80,7 +103,7 @@
         </service>
 
         <service id="Wexo\AltaPay\Subscriber\GooglePayAvailabilitySubscriber">
-            <argument type="service" id="Wexo\AltaPay\Service\PaymentService"/>
+            <argument type="service" id="Wexo\AltaPay\Service\GooglePayService"/>
             <tag name="kernel.event_subscriber"/>
         </service>
 

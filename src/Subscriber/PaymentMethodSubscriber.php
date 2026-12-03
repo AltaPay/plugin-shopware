@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Plugin\Util\PluginIdProvider;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Wexo\AltaPay\Service\PaymentService;
+use Wexo\AltaPay\Service\TerminalDataService;
 use Wexo\AltaPay\WexoAltaPay;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
@@ -28,7 +29,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         protected EntityRepository $paymentMethodRepository,
         protected PluginIdProvider $pluginIdProvider,
         protected SystemConfigService $systemConfigService,
-        protected PaymentService $paymentService,
+        protected TerminalDataService $terminalDataService,
         protected LoggerInterface $logger
     ) {
     }
@@ -103,7 +104,7 @@ class PaymentMethodSubscriber implements EventSubscriberInterface
         $this->terminalDataSynced = true;
 
         try {
-            $this->paymentService->refreshTerminalData();
+            $this->terminalDataService->refreshTerminalData();
         } catch (\Throwable $e) {
             $this->logger->warning('AltaPay terminal data sync failed: ' . $e->getMessage());
         }

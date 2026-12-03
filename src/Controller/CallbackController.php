@@ -27,6 +27,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Wexo\AltaPay\Service\Exception\AltaPayException;
+use Wexo\AltaPay\Service\GooglePayService;
 use Wexo\AltaPay\Service\PaymentService;
 use Twig\Environment;
 
@@ -44,7 +45,8 @@ class CallbackController
         protected readonly SystemConfigService $systemConfigService,
         protected readonly EntityRepository $mediaRepository,
         protected Environment $twig,
-        protected readonly RequestStack $requestStack
+        protected readonly RequestStack $requestStack,
+        protected readonly GooglePayService $googlePayService
     ) {
     }
 
@@ -387,7 +389,7 @@ class CallbackController
         }
 
         try {
-            $config = $this->paymentService->getGooglePayConfig($orderTransactionId, $salesChannelContext->getContext());
+            $config = $this->googlePayService->getGooglePayConfig($orderTransactionId, $salesChannelContext->getContext());
         } catch (\Throwable $e) {
             $this->logger->error('Google Pay checkout config error: ' . $e->getMessage());
             return new Response('Error loading payment data: ' . $e->getMessage(), 500);
@@ -431,7 +433,7 @@ class CallbackController
         $browserInfo['accept'] = $request->headers->get('Accept', '');
 
         try {
-            $result = $this->paymentService->processGooglePayPayment(
+            $result = $this->googlePayService->processGooglePayPayment(
                 $orderTransactionId,
                 is_string($providerData) ? $providerData : json_encode($providerData),
                 $returnUrl,
