@@ -118,7 +118,7 @@ class GooglePayService
     {
         $methods = [];
         foreach ($paymentMethods as $method) {
-            if ($method->getHandlerIdentifier() !== self::class) {
+            if ($method->getHandlerIdentifier() !== PaymentService::class) {
                 continue;
             }
 
@@ -165,12 +165,10 @@ class GooglePayService
      */
     private function mapGooglePayNetworks(array $schemes): array
     {
-        $networks = array_values(array_unique(array_filter(
+        return array_values(array_unique(array_filter(
             array_map(static fn(string $s) => strtoupper(trim($s)), $schemes),
             static fn(string $n) => in_array($n, self::ALLOWED_NETWORKS, true)
         )));
-
-        return $networks ?: ['MASTERCARD', 'VISA'];
     }
 
     /**
