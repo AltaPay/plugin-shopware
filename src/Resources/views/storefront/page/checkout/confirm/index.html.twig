@@ -350,18 +350,16 @@
                 }).then(function (paymentData) {
                     var token = paymentData.paymentMethodData.tokenizationData.token;
 
-                    /* Authorised: create the order. Its payment redirect carries the transaction. */
+                    /* Authorised: create the order. Its payment redirect answers with the transaction. */
                     return fetch(form.action, {
                         method:      'POST',
                         credentials: 'same-origin',
                         redirect:    'follow',
                         body:        new FormData(form)
                     }).then(function (resp) {
-                        var finalUrl           = new URL(resp.url, window.location.origin);
-                        var orderTransactionId = finalUrl.searchParams.get('orderTransactionId');
-                        var returnUrl          = finalUrl.searchParams.get('returnUrl');
-
-                        if (!orderTransactionId || !returnUrl) {
+                        return resp.json().catch(function () { return {}; });
+                    }).then(function (order) {
+                        if (!order.orderTransactionId || !order.returnUrl) {
                             throw new Error('Order creation failed.');
                         }
 
@@ -371,8 +369,8 @@
                             headers:     { 'Content-Type': 'application/json' },
                             body:        JSON.stringify({
                                 providerData:       token,
-                                orderTransactionId: orderTransactionId,
-                                returnUrl:          returnUrl,
+                                orderTransactionId: order.orderTransactionId,
+                                returnUrl:          order.returnUrl,
                                 browserInfo: {
                                     screenWidth:  window.screen.width,
                                     screenHeight: window.screen.height,

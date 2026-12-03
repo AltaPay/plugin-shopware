@@ -367,7 +367,8 @@ class CallbackController
     }
 
     /**
-     * Google Pay checkout page (fallback when the sheet was not opened on the confirm page).
+     * Where Shopware sends the browser after the order is created: gives the confirm page the
+     * transaction and return URL it needs to authorize the Google Pay token.
      */
     #[Route(
         path: '/altapay/googlepay/checkout',
@@ -375,33 +376,16 @@ class CallbackController
         defaults: ['auth_required' => false],
         methods: ['GET']
     )]
-    public function googlePayCheckout(Request $request, SalesChannelContext $salesChannelContext): Response
+    public function googlePayCheckout(Request $request): Response
     {
         $orderTransactionId = $request->get('orderTransactionId');
         $returnUrl          = $request->get('returnUrl');
 
-        if (!$orderTransactionId || !$returnUrl) {
-            return new Response('Missing orderTransactionId or returnUrl', 400);
+        if (!$orderTransactionId || !is_string($returnUrl) || !$this->isSameHostUrl($returnUrl, $request)) {
+            return new JsonResponse(['success' => false, 'error' => self::ERROR_MISSING_PARAMETERS], 400);
         }
 
-        if (!$this->isSameHostUrl($returnUrl, $request)) {
-            return new Response('Invalid returnUrl', 400);
-        }
-
-        try {
-            $config = $this->googlePayService->getGooglePayConfig($orderTransactionId, $salesChannelContext->getContext());
-        } catch (\Throwable $e) {
-            $this->logger->error('Google Pay checkout config error: ' . $e->getMessage());
-            return new Response('Error loading payment data: ' . $e->getMessage(), 500);
-        }
-
-        $config['returnUrl']    = $returnUrl;
-        $config['authorizeUrl'] = $this->router->generate('altapay.googlepay.authorize', [], UrlGeneratorInterface::ABSOLUTE_URL);
-
-        return $this->renderTemplate(
-            '@WexoAltaPay/gateway/googlepay.html.twig',
-            ['googlePayData' => $config]
-        );
+        return new JsonResponse(['orderTransactionId' => $orderTransactionId, 'returnUrl' => $returnUrl]);
     }
 
     /**

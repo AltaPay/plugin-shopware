@@ -38,46 +38,6 @@ class GooglePayService
     }
 
     /**
-     * Order and terminal data plus the Google Pay sheet config for the fallback checkout page.
-     */
-    public function getGooglePayConfig(string $orderTransactionId, Context $context): array
-    {
-        $config = $this->paymentService->getApplePayConfig($orderTransactionId, $context);
-
-        if (empty($config['terminal'])) {
-            throw new AltaPayException('Google Pay terminal is not configured.');
-        }
-
-        $wallet = $this->terminalData->getTerminalWalletConfig(
-            $config['salesChannelId'],
-            $config['terminal'],
-            TerminalDataService::GOOGLE_PAY_IDENTIFIER
-        );
-
-        if ($this->isGooglePayMerchantMissing($wallet)) {
-            $this->logger->error('AltaPay Google Pay: no merchant ID in the terminal data.', [
-                'terminal' => $config['terminal'],
-                'wallet'   => $wallet,
-            ]);
-            throw new AltaPayException(
-                'Google Pay merchant ID is missing on AltaPay terminal "' . $config['terminal']
-                . '". Check that the terminal has a Google Pay merchant configuration at AltaPay.'
-            );
-        }
-
-        return [
-            'orderTransactionId' => $config['orderTransactionId'],
-            'orderId'            => $config['orderId'],
-            'terminal'           => $config['terminal'],
-            'paymentRequestType' => $config['paymentRequestType'],
-            'amount'             => number_format((float)$config['amount'], 2, '.', ''),
-            'currency'           => $config['currency'],
-            'countryCode'        => $config['countryCode'],
-            'salesChannelId'     => $config['salesChannelId'],
-        ] + $this->buildGooglePayWalletConfig($wallet, $config['applePayLabel']);
-    }
-
-    /**
      * The merchant ID is only required in production.
      *
      * @param array{environment?: string, merchantId?: string} $wallet
@@ -184,7 +144,10 @@ class GooglePayService
         array $browserInfo,
         Context $context
     ): array {
-        $config = $this->getGooglePayConfig($orderTransactionId, $context);
+        $config = $this->paymentService->getApplePayConfig($orderTransactionId, $context);
+        if (empty($config['terminal'])) {
+            throw new AltaPayException('Google Pay terminal is not configured.');
+        }
 
         $criteria = new Criteria([$config['orderId']]);
         $criteria->addAssociation('currency');
