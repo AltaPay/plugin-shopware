@@ -257,6 +257,32 @@
             el.textContent = msg || 'Payment failed. Please try again.';
         }
 
+        /* Full-page spinner and disabled place order button while the order is processed. */
+        function setLoading(form, on) {
+            var btn = document.getElementById('confirmFormSubmit')
+                   || form.querySelector('button[type="submit"]')
+                   || (form.id ? document.querySelector('button[form="' + form.id + '"]') : null);
+            if (btn) { btn.disabled = on; }
+
+            var overlay = document.getElementById('altapay-googlepay-overlay');
+            if (on && !overlay) {
+                var style = document.createElement('style');
+                style.textContent = '@keyframes altapay-gp-spin{to{transform:rotate(360deg)}}'
+                    + '#altapay-googlepay-overlay{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;'
+                    + 'justify-content:center;background:rgba(255,255,255,.7)}'
+                    + '#altapay-googlepay-overlay span{width:48px;height:48px;border:5px solid #d0d0d0;'
+                    + 'border-top-color:#189eff;border-radius:50%;animation:altapay-gp-spin .8s linear infinite}';
+                overlay = document.createElement('div');
+                overlay.id = 'altapay-googlepay-overlay';
+                overlay.setAttribute('role', 'status');
+                overlay.appendChild(style);
+                overlay.appendChild(document.createElement('span'));
+                document.body.appendChild(overlay);
+            } else if (!on && overlay) {
+                overlay.remove();
+            }
+        }
+
         function followRedirect(data) {
             if (data.method !== 'POST') {
                 window.location.href = data.redirectUrl;
@@ -350,6 +376,8 @@
                 }).then(function (paymentData) {
                     var token = paymentData.paymentMethodData.tokenizationData.token;
 
+                    setLoading(form, true);
+
                     /* Authorised: create the order. Its payment redirect answers with the transaction. */
                     return fetch(form.action, {
                         method:      'POST',
@@ -385,10 +413,12 @@
                       if (data.success) {
                           followRedirect(data);
                       } else {
+                          setLoading(form, false);
                           showError(form, data.error);
                       }
                   })
                   .catch(function (err) {
+                      setLoading(form, false);
                       if (err && err.statusCode === 'CANCELED') { return; }
                       showError(form, (err && (err.statusMessage || err.message)) || null);
                   });
