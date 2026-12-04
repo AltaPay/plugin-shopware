@@ -16,9 +16,7 @@ class TerminalDataService
     public const GOOGLE_PAY_IDENTIFIER = 'GooglePay';
 
     /** Hidden system config key holding the synced terminal data. */
-    private const CONFIG_KEY       = 'WexoAltaPay.terminalData';
-    private const REFRESH_INTERVAL = 600;
-    private const MAX_AGE          = 86400;
+    private const CONFIG_KEY = 'WexoAltaPay.terminalData';
 
     /** @var array<string, array> */
     private array $terminalsCache = [];
@@ -37,7 +35,7 @@ class TerminalDataService
      */
     public function getTerminalWalletConfig(string $salesChannelId, string $terminalName, string $identifier): array
     {
-        $terminal = $this->loadTerminals($salesChannelId, $terminalName)[$terminalName] ?? null;
+        $terminal = $this->loadTerminals($salesChannelId)[$terminalName] ?? null;
         if ($terminal === null) {
             throw new AltaPayException('Terminal not found at AltaPay: ' . $terminalName);
         }
@@ -54,7 +52,7 @@ class TerminalDataService
         $terminal = null;
         if ($terminalName !== '') {
             try {
-                $terminal = $this->loadTerminals($salesChannelId, $terminalName)[$terminalName] ?? null;
+                $terminal = $this->loadTerminals($salesChannelId)[$terminalName] ?? null;
             } catch (\Throwable $e) {
                 $this->logger->warning('AltaPay getTerminals failed: ' . $e->getMessage());
             }
@@ -71,46 +69,29 @@ class TerminalDataService
     }
 
     /**
-     * Terminal data keyed by title, read from the stored copy and refreshed when missing or old.
+     * Terminal data keyed by title, read from the stored copy and fetched from AltaPay only when nothing is stored.
      *
      * @return array<string, array{primary: string, wallets: array, schemes: string[]}>
      */
-    private function loadTerminals(string $salesChannelId, ?string $terminalName = null): array
+    private function loadTerminals(string $salesChannelId): array
     {
-        $key = $salesChannelId;
-        if (isset($this->terminalsCache[$key])) {
-            return $this->terminalsCache[$key];
+        if (isset($this->terminalsCache[$salesChannelId])) {
+            return $this->terminalsCache[$salesChannelId];
         }
 
-        $stored    = $this->systemConfigService->get(self::CONFIG_KEY, $salesChannelId);
-        $terminals = (($stored['v'] ?? 1) === 2 && is_array($stored['terminals'] ?? null)) ? $stored['terminals'] : null;
-        $fetchedAt   = (int)($stored['fetchedAt'] ?? 0);
-        $attemptedAt = (int)($stored['attemptedAt'] ?? $fetchedAt);
+        $terminals = $this->systemConfigService->get(self::CONFIG_KEY, $salesChannelId);
+        $missing   = !is_array($terminals) || $terminals === [];
 
-        // Refresh at most once per interval, so a failing gateway is not called on every request.
-        $mayRetry = time() - $attemptedAt > self::REFRESH_INTERVAL;
-        $stale    = $terminals === null
-            || ($mayRetry && (
-                ($terminalName !== null && !isset($terminals[$terminalName]))
-                || time() - $fetchedAt > self::MAX_AGE
-            ));
-
-        if ($stale) {
+        if ($missing) {
             try {
                 $terminals = $this->refreshTerminalData($salesChannelId);
             } catch (\Throwable $e) {
-                // Keep the last known data and remember the attempt.
                 $this->logger->warning('AltaPay getTerminals failed: ' . $e->getMessage());
-                $terminals ??= [];
-                $this->systemConfigService->set(
-                    self::CONFIG_KEY,
-                    ['v' => 2, 'fetchedAt' => $fetchedAt, 'attemptedAt' => time(), 'terminals' => $terminals],
-                    $salesChannelId
-                );
+                $terminals = [];
             }
         }
 
-        return $this->terminalsCache[$key] = $terminals;
+        return $this->terminalsCache[$salesChannelId] = $terminals;
     }
 
     /**
@@ -179,7 +160,7 @@ class TerminalDataService
 
         $this->systemConfigService->set(
             self::CONFIG_KEY,
-            ['v' => 2, 'fetchedAt' => time(), 'attemptedAt' => time(), 'terminals' => $terminals],
+            $terminals,
             $salesChannelId
         );
         $this->terminalsCache = [];
