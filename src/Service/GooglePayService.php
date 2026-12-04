@@ -21,7 +21,6 @@ use Wexo\AltaPay\Service\Exception\AltaPayException;
  */
 class GooglePayService
 {
-    private const GATEWAY               = 'marketpay';
     private const ALLOWED_NETWORKS      = ['AMEX', 'DISCOVER', 'INTERAC', 'JCB', 'MASTERCARD', 'VISA'];
     private const ERROR_ORDER_NOT_FOUND = 'Order not found.';
     private const UNKNOWN_ERROR         = 'Unknown error';
@@ -61,7 +60,7 @@ class GooglePayService
             'environment'       => $isProduction ? 'PRODUCTION' : 'TEST',
             'merchantId'        => $isProduction ? (string)($wallet['merchantId'] ?? '') : '',
             'merchantName'      => (string)($wallet['merchantName'] ?? '') ?: $fallbackName,
-            'gateway'           => self::GATEWAY,
+            'gateway'           => 'marketpay',
             'gatewayMerchantId' => (string)($wallet['merchantId'] ?? ''),
             'allowedNetworks'   => $this->mapGooglePayNetworks($wallet['schemes'] ?? []),
             'authMethods'       => ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
@@ -150,7 +149,6 @@ class GooglePayService
         }
 
         $criteria = new Criteria([$config['orderId']]);
-        $criteria->addAssociation('currency');
         $criteria->addAssociation('orderCustomer');
         $order = $this->orderRepository->search($criteria, $context)->first();
         if (!$order) {
