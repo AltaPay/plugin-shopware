@@ -27,6 +27,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Wexo\AltaPay\Service\Exception\AltaPayException;
+use Wexo\AltaPay\Service\GooglePayService;
 use Wexo\AltaPay\Service\PaymentService;
 use Twig\Environment;
 
@@ -44,7 +45,8 @@ class CallbackController
         protected readonly SystemConfigService $systemConfigService,
         protected readonly EntityRepository $mediaRepository,
         protected Environment $twig,
-        protected readonly RequestStack $requestStack
+        protected readonly RequestStack $requestStack,
+        protected readonly GooglePayService $googlePayService
     ) {
     }
 
@@ -362,5 +364,83 @@ class CallbackController
             $this->logger->error('Apple Pay authorize error: ' . $e->getMessage());
             return new JsonResponse(['success' => false, 'error' => 'Payment processing failed: ' . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Where Shopware sends the browser after the order is created: gives the confirm page the
+     * transaction and return URL it needs to authorize the Google Pay token.
+     */
+    #[Route(
+        path: '/altapay/googlepay/checkout',
+        name: 'altapay.googlepay.checkout',
+        defaults: ['auth_required' => false],
+        methods: ['GET']
+    )]
+    public function googlePayCheckout(Request $request): Response
+    {
+        $orderTransactionId = $request->get('orderTransactionId');
+        $returnUrl          = $request->get('returnUrl');
+
+        if (!$orderTransactionId || !is_string($returnUrl) || !$this->isSameHostUrl($returnUrl, $request)) {
+            return new JsonResponse(['success' => false, 'error' => self::ERROR_MISSING_PARAMETERS], 400);
+        }
+
+        return new JsonResponse(['orderTransactionId' => $orderTransactionId, 'returnUrl' => $returnUrl]);
+    }
+
+    /**
+     * Authorize a Google Pay token.
+     */
+    #[Route(
+        path: '/altapay/googlepay/authorize',
+        name: 'altapay.googlepay.authorize',
+        defaults: ['auth_required' => false, 'csrf_protected' => false],
+        methods: ['POST']
+    )]
+    public function googlePayAuthorize(Request $request, SalesChannelContext $salesChannelContext): Response
+    {
+        $data = json_decode($request->getContent(), true);
+
+        $orderTransactionId = $data['orderTransactionId'] ?? null;
+        $providerData       = $data['providerData'] ?? null;
+        $returnUrl          = $data['returnUrl'] ?? null;
+
+        if (!$orderTransactionId || $providerData === null || !$returnUrl) {
+            return new JsonResponse(['success' => false, 'error' => self::ERROR_MISSING_PARAMETERS], 400);
+        }
+
+        if (!is_string($returnUrl) || !$this->isSameHostUrl($returnUrl, $request)) {
+            return new JsonResponse(['success' => false, 'error' => 'Invalid returnUrl'], 400);
+        }
+
+        $browserInfo = is_array($data['browserInfo'] ?? null) ? $data['browserInfo'] : [];
+        $browserInfo['accept'] = $request->headers->get('Accept', '');
+
+        try {
+            $result = $this->googlePayService->processGooglePayPayment(
+                $orderTransactionId,
+                is_string($providerData) ? $providerData : json_encode($providerData),
+                $returnUrl,
+                $browserInfo,
+                $salesChannelContext->getContext()
+            );
+            return new JsonResponse(['success' => true] + $result);
+        } catch (GuzzleException $e) {
+            $this->logger->error('Google Pay authorize network error: ' . $e->getMessage());
+            return new JsonResponse(['success' => false, 'error' => 'Network error during payment processing.']);
+        } catch (\Exception $e) {
+            $this->logger->error('Google Pay authorize error: ' . $e->getMessage());
+            return new JsonResponse(['success' => false, 'error' => 'Payment processing failed.']);
+        }
+    }
+
+    /**
+     * Only accept return URLs on this shop's host.
+     */
+    private function isSameHostUrl(string $url, Request $request): bool
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) && strcasecmp($host, $request->getHost()) === 0;
     }
 }
